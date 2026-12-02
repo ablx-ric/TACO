@@ -11,10 +11,7 @@ from PIL import Image
 from app.configuracion import ALMACENAMIENTO_DIR, IMAGENES_DIR, RESULTADOS_DIR
 
 
-def guardar_imagenes(
-    imagen_original: Image.Image,
-    imagen_resultado: Image.Image,
-) -> tuple[str, str]:
+def guardar_imagenes(imagen_original: Image.Image,imagen_resultado: Image.Image,) -> tuple[str, str]:
     """Guarda imagen original y anotada en JPEG y devuelve sus rutas relativas a almacenamiento/."""
     IMAGENES_DIR.mkdir(parents=True, exist_ok=True)
     RESULTADOS_DIR.mkdir(parents=True, exist_ok=True)

@@ -40,3 +40,7 @@ api/almacenamiento/resultados/*
 !api/almacenamiento/resultados/.gitkeep
 api/datos/*
 !api/datos/.gitkeep
+
+
+_irrelevant
+notebooks/
