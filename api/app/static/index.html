@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Residuos AI · Detección y Segmentación YOLO26 — UNTRM</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230ea5e9'/%3E%3Cpath d='M10 10h12v12H10z' fill='none' stroke='white' stroke-width='2.5' stroke-dasharray='4 2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='white'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elev: #111827;
+      --card: #151f32;
+      --card-2: #0f172a;
+      --border: #24324a;
+      --border-hover: #38bdf8;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --bottle: #38bdf8;
+      --can: #fb7185;
+      --cup: #34d399;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+        radial-gradient(700px 380px at 90% -5%, rgba(99, 102, 241, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 17, 32, 0.82);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1280px; margin: 0 auto; padding: .9rem 1.25rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .9rem;
+    }
+    .brand { display: flex; align-items: center; gap: .8rem; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 800; color: #0b1120; font-size: .95rem;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.25);
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
+    .brand .sub { font-size: .8rem; color: var(--muted); }
+    .nav-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: .45rem;
+      background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac; padding: .35rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .nav-link {
+      color: var(--text); text-decoration: none; font-size: .82rem; font-weight: 500;
+      padding: .38rem .75rem; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02); transition: .15s ease;
+    }
+    .nav-link:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Layout */
+    main { max-width: 1280px; margin: 1.4rem auto; padding: 0 1.25rem 3rem; display: grid; gap: 1.25rem; }
+    .workspace { display: grid; grid-template-columns: 390px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.25rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+      margin-bottom: 1rem;
+    }
+    .card-head h2 { margin: 0; font-size: .98rem; font-weight: 700; letter-spacing: 0.01em; }
+    .step-tag {
+      font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--accent); background: rgba(56, 189, 248, 0.12);
+      padding: .2rem .55rem; border-radius: 999px;
+    }
+
+    /* Model selector cards */
+    .field-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: .8rem; font-weight: 600; color: var(--muted); margin: 1rem 0 .45rem;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .field-label:first-of-type { margin-top: 0; }
+    .model-list { display: grid; gap: .5rem; }
+    .model-opt {
+      display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+      padding: .65rem .75rem; border-radius: 10px;
+      background: var(--card-2); border: 1px solid var(--border);
+      cursor: pointer; transition: .15s ease; text-align: left;
+    }
+    .model-opt:hover:not(.disabled) { border-color: var(--accent); }
+    .model-opt.active {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(99, 102, 241, 0.10));
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+    .model-opt.disabled { opacity: .45; cursor: not-allowed; }
+    .model-opt .m-name { font-size: .88rem; font-weight: 600; color: var(--text); }
+    .model-opt .m-meta { font-size: .75rem; color: var(--muted); margin-top: .1rem; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: .25rem;
+      padding: .18rem .52rem; border-radius: 999px; font-size: .72rem; font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-det { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .b-seg { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+    .b-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .b-warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .b-bottle { background: rgba(56, 189, 248, 0.18); color: var(--bottle); }
+    .b-can { background: rgba(251, 113, 133, 0.18); color: var(--can); }
+    .b-cup { background: rgba(52, 211, 153, 0.18); color: var(--cup); }
+
+    /* Dropzone */
+    .dropzone {
+      position: relative; border: 1.5px dashed var(--border); border-radius: 12px;
+      background: var(--card-2); padding: 1.15rem .9rem; text-align: center;
+      cursor: pointer; transition: .15s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent); background: rgba(56, 189, 248, 0.06);
+    }
+    .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .dz-title { font-size: .88rem; font-weight: 600; color: var(--text); }
+    .dz-sub { font-size: .77rem; color: var(--muted); margin-top: .2rem; }
+    .preview-row {
+      display: none; align-items: center; gap: .7rem; margin-top: .75rem;
+      padding: .5rem .65rem; border-radius: 9px; background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border); text-align: left;
+    }
+    .preview-row img { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; }
+    .preview-row .p-name { font-size: .82rem; font-weight: 600; word-break: break-all; }
+    .preview-row .p-size { font-size: .74rem; color: var(--muted); }
+
+    /* Controls */
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .chips { display: flex; gap: .4rem; margin-top: .35rem; flex-wrap: wrap; }
+    .chip {
+      background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 999px; padding: .2rem .58rem; font-size: .75rem; font-weight: 600;
+      cursor: pointer; transition: .12s;
+    }
+    .chip:hover, .chip.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.12); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    select.ctrl {
+      width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      padding: .5rem .65rem; border-radius: 8px; font-size: .85rem;
+    }
+
+    .btn-primary {
+      margin-top: 1.1rem; width: 100%; padding: .78rem 1rem; border: none; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b1120; font-weight: 800; font-size: .92rem; cursor: pointer;
+      transition: transform .1s ease, filter .15s ease;
+      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: translateY(1px); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Result KPI strip */
+    .kpis {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem; margin-bottom: 1rem;
+    }
+    @media (max-width: 680px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: .65rem .5rem; text-align: center;
+    }
+    .kpi .val { font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
+    .kpi .lbl { font-size: .73rem; color: var(--muted); margin-top: .18rem; }
+    .kpi.k-bottle { border-top: 2px solid var(--bottle); }
+    .kpi.k-can { border-top: 2px solid var(--can); }
+    .kpi.k-cup { border-top: 2px solid var(--cup); }
+
+    /* Viewer */
+    .viewer-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+      flex-wrap: wrap; margin-bottom: .65rem;
+    }
+    .tabs {
+      display: inline-flex; background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 3px; gap: 3px;
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted); font-size: .78rem;
+      font-weight: 600; padding: .35rem .7rem; border-radius: 6px; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+    .viewer-stage {
+      position: relative; background: #070c17; border: 1px solid var(--border);
+      border-radius: 12px; min-height: 320px; display: flex; align-items: center;
+      justify-content: center; overflow: hidden; padding: .5rem;
+    }
+    .viewer-stage img {
+      max-width: 100%; max-height: 520px; border-radius: 6px; cursor: zoom-in; display: block;
+    }
+    .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; }
+    @media (max-width: 680px) { .split-grid { grid-template-columns: 1fr; } }
+    .split-col { text-align: center; }
+    .split-col span { display: block; font-size: .74rem; color: var(--muted); margin-bottom: .3rem; }
+    .split-col img { width: 100%; max-height: 440px; object-fit: contain; }
+    .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--muted); max-width: 420px; }
+    .empty-state strong { display: block; color: var(--text); margin-bottom: .3rem; font-size: .95rem; }
+
+    /* Loading overlay */
+    .loader {
+      position: absolute; inset: 0; background: rgba(7, 12, 23, 0.78); backdrop-filter: blur(4px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
+      z-index: 10;
+    }
+    .loader.show { display: flex; }
+    .spinner {
+      width: 34px; height: 34px; border: 3px solid rgba(56, 189, 248, 0.2);
+      border-top-color: var(--accent); border-radius: 50%; animation: spin .75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Alerts / Decision */
+    .alert {
+      margin-top: .9rem; padding: .85rem 1rem; border-radius: 10px; font-size: .86rem;
+      border: 1px solid var(--border); background: var(--card-2);
+    }
+    .alert-ok { border-left: 4px solid var(--accent); }
+    .alert-warn { border-left: 4px solid var(--warn); }
+    .alert-err { border: 1px solid rgba(239, 68, 68, .5); background: rgba(239, 68, 68, .12); color: #fecaca; }
+    .alert ul { margin: .45rem 0 0; padding-left: 1.15rem; color: #cbd5e1; }
+    .alert li { margin-bottom: .2rem; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin-top: .85rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+    th, td { padding: .58rem .65rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+    .conf-bar { display: inline-flex; align-items: center; gap: .45rem; min-width: 110px; }
+    .conf-track { flex: 1; height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .conf-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); border-radius: 999px; }
+    .thumb { width: 46px; height: 36px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); cursor: pointer; }
+    .btn-xs {
+      padding: .3rem .62rem; border-radius: 6px; font-size: .76rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+      text-decoration: none; display: inline-flex; align-items: center; gap: .25rem;
+    }
+    .btn-xs:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-xs.danger { color: #fca5a5; border-color: rgba(239, 68, 68, .35); }
+    .btn-xs.danger:hover { border-color: var(--err); background: rgba(239, 68, 68, .12); }
+
+    /* Lightbox modal */
+    .modal {
+      position: fixed; inset: 0; z-index: 60; background: rgba(3, 7, 18, 0.88);
+      backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 1.5rem;
+    }
+    .modal.open { display: flex; }
+    .modal img { max-width: 94vw; max-height: 90vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+    .modal-close {
+      position: fixed; top: 1rem; right: 1.25rem; background: var(--card); color: var(--text);
+      border: 1px solid var(--border); border-radius: 999px; width: 38px; height: 38px;
+      font-size: 1.1rem; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">Y26</div>
+        <div>
+          <h1>Detección y Segmentación de Residuos</h1>
+          <div class="sub">UNTRM · Procesamiento de Imágenes · TACO (Botella · Lata · Vaso)</div>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span id="statusPill" class="status-pill"><span class="dot"></span> Conectando...</span>
+        <a class="nav-link" href="/docs" target="_blank">Swagger (/docs)</a>
+        <a class="nav-link" href="/salud" target="_blank">API Salud</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="workspace">
+      <!-- PANEL IZQUIERDO: CONFIGURACIÓN -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Nueva inferencia</h2>
+          <span class="step-tag">Paso 1</span>
+        </div>
+
+        <form id="formPred">
+          <input type="hidden" id="modeloId" name="modelo_id" />
+
+          <div class="field-label"><span>Modelo entrenado (.pt)</span></div>
+          <div id="modelList" class="model-list">
+            <div class="dz-sub">Cargando modelos...</div>
+          </div>
+
+          <div class="field-label"><span>Fotografía de entrada</span></div>
+          <div id="dropzone" class="dropzone">
+            <input id="archivo" name="archivo" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp" required />
+            <div class="dz-title">Arrastra una imagen aquí o haz clic</div>
+            <div class="dz-sub">JPG, PNG o WEBP · hasta 20 MB · corrección EXIF automática</div>
+            <div id="previewRow" class="preview-row">
+              <img id="previewImg" alt="Vista previa" />
+              <div>
+                <div id="previewName" class="p-name"></div>
+                <div id="previewSize" class="p-size"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-label">
+            <span>Umbral de confianza</span>
+            <strong id="confVal" style="color:var(--accent)">0.25</strong>
+          </div>
+          <input id="conf" name="conf" type="range" min="0.05" max="0.90" step="0.05" value="0.25" />
+          <div class="chips" id="confChips">
+            <button type="button" class="chip" data-conf="0.15">0.15 (sensible)</button>
+            <button type="button" class="chip active" data-conf="0.25">0.25 (base)</button>
+            <button type="button" class="chip" data-conf="0.40">0.40</button>
+            <button type="button" class="chip" data-conf="0.60">0.60 (estricto)</button>
+          </div>
+
+          <div class="field-label"><span>Resolución de inferencia (imgsz)</span></div>
+          <select id="imgsz" name="imgsz" class="ctrl">
+            <option value="1024" selected>1024 px (recomendado · objetos pequeños)</option>
+            <option value="640">640 px (más rápido en CPU)</option>
+            <option value="1280">1280 px (máximo detalle)</option>
+          </select>
+
+          <button id="btnEnviar" class="btn-primary" type="submit">Ejecutar inferencia</button>
+          <div id="errorBox"></div>
+        </form>
+      </section>
+
+      <!-- PANEL DERECHO: RESULTADOS -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Resultado e inspección visual</h2>
+          <span id="resMetaTag" class="step-tag">En espera</span>
+        </div>
+
+        <div id="resKpis" class="kpis" style="display:none;"></div>
+
+        <div id="viewerBar" class="viewer-bar" style="display:none;">
+          <div class="tabs">
+            <button type="button" class="tab-btn active" data-view="result">Resultado anotado</button>
+            <button type="button" class="tab-btn" data-view="original">Original</button>
+            <button type="button" class="tab-btn" data-view="split">Lado a lado</button>
+          </div>
+          <div style="display:flex; gap:.45rem;">
+            <a id="btnDescargar" class="btn-xs" download>Descargar JPG</a>
+            <button type="button" id="btnZoom" class="btn-xs">Ampliar</button>
+          </div>
+        </div>
+
+        <div class="viewer-stage" id="viewerStage">
+          <div id="loader" class="loader">
+            <div class="spinner"></div>
+            <div style="font-size:.86rem; color:#cbd5e1;">Ejecutando inferencia YOLO26...</div>
+          </div>
+          <div id="stageContent" class="empty-state">
+            <strong>Listo para analizar residuos</strong>
+            Elige un modelo (detección o segmentación), carga una imagen del conjunto de prueba o una foto propia y pulsa <em>Ejecutar inferencia</em>.
+          </div>
+        </div>
+
+        <div id="decisionBox"></div>
+        <div id="detTableBox" class="table-wrap"></div>
+      </section>
+    </div>
+
+    <!-- HISTORIAL SQLITE -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Historial de inferencias (SQLite · datos/proyecto.db)</h2>
+        <div style="display:flex; gap:.5rem; align-items:center;">
+          <select id="filtroModelo" class="ctrl" style="width:auto; padding:.32rem .6rem; font-size:.8rem;">
+            <option value="">Todos los modelos</option>
+          </select>
+          <button type="button" class="btn-xs" onclick="cargarHistorial()">Actualizar</button>
+        </div>
+      </div>
+      <div id="historialBox" class="table-wrap">
+        <span class="dz-sub">Cargando historial...</span>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightbox" class="modal" onclick="cerrarZoom()">
+    <button class="modal-close" aria-label="Cerrar">&times;</button>
+    <img id="lightboxImg" alt="Vista ampliada" onclick="event.stopPropagation()" />
+  </div>
+
+  <script>
+    const modelList = document.getElementById("modelList");
+    const modeloIdInput = document.getElementById("modeloId");
+    const filtroModelo = document.getElementById("filtroModelo");
+    const statusPill = document.getElementById("statusPill");
+    const dropzone = document.getElementById("dropzone");
+    const archivoInput = document.getElementById("archivo");
+    const previewRow = document.getElementById("previewRow");
+    const previewImg = document.getElementById("previewImg");
+    const previewName = document.getElementById("previewName");
+    const previewSize = document.getElementById("previewSize");
+    const confInput = document.getElementById("conf");
+    const confVal = document.getElementById("confVal");
+    const confChips = document.getElementById("confChips");
+    const formPred = document.getElementById("formPred");
+    const btnEnviar = document.getElementById("btnEnviar");
+    const errorBox = document.getElementById("errorBox");
+    const loader = document.getElementById("loader");
+    const stageContent = document.getElementById("stageContent");
+    const viewerBar = document.getElementById("viewerBar");
+    const btnDescargar = document.getElementById("btnDescargar");
+    const btnZoom = document.getElementById("btnZoom");
+    const resKpis = document.getElementById("resKpis");
+    const resMetaTag = document.getElementById("resMetaTag");
+    const decisionBox = document.getElementById("decisionBox");
+    const detTableBox = document.getElementById("detTableBox");
+    const historialBox = document.getElementById("historialBox");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+
+    let modelosCache = [];
+    let resultadoActual = null;
+    let vistaActual = "result";
+
+    function setConf(v) {
+      confInput.value = v;
+      confVal.textContent = Number(v).toFixed(2);
+      confChips.querySelectorAll(".chip").forEach(c => {
+        c.classList.toggle("active", Math.abs(Number(c.dataset.conf) - Number(v)) < 0.001);
+      });
+    }
+    confInput.addEventListener("input", () => setConf(confInput.value));
+    confChips.addEventListener("click", (e) => {
+      if (e.target.dataset.conf) setConf(e.target.dataset.conf);
+    });
+
+    // Drag & drop + vista previa local
+    function mostrarPreview(file) {
+      if (!file) return;
+      previewImg.src = URL.createObjectURL(file);
+      previewName.textContent = file.name;
+      previewSize.textContent = `${(file.size / 1024).toFixed(0)} KB`;
+      previewRow.style.display = "flex";
+    }
+    archivoInput.addEventListener("change", () => mostrarPreview(archivoInput.files[0]));
+    ["dragenter", "dragover"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+    ["dragleave", "drop"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer.files.length) {
+        archivoInput.files = e.dataTransfer.files;
+        mostrarPreview(archivoInput.files[0]);
+      }
+    });
+
+    // Lightbox
+    function abrirZoom(src) { lightboxImg.src = src; lightbox.classList.add("open"); }
+    function cerrarZoom() { lightbox.classList.remove("open"); }
+    document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarZoom(); });
+    btnZoom.addEventListener("click", () => {
+      if (!resultadoActual) return;
+      const url = vistaActual === "original" ? resultadoActual.url_imagen_original : resultadoActual.url_imagen_resultado;
+      abrirZoom(`${url}?t=${Date.now()}`);
+    });
+
+    // Tabs de visualización
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        vistaActual = btn.dataset.view;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        renderStage();
+      });
+    });
+
+    function renderStage() {
+      if (!resultadoActual) return;
+      const ts = Date.now();
+      const resUrl = `${resultadoActual.url_imagen_resultado}?t=${ts}`;
+      const oriUrl = `${resultadoActual.url_imagen_original}?t=${ts}`;
+      btnDescargar.href = resUrl;
+      btnDescargar.download = `prediccion_${resultadoActual.id}_${resultadoActual.modelo_id}.jpg`;
+
+      stageContent.className = "";
+      if (vistaActual === "split") {
+        stageContent.style.width = "100%";
+        stageContent.innerHTML = `
+          <div class="split-grid">
+            <div class="split-col"><span>Original</span><img src="${oriUrl}" onclick="abrirZoom('${oriUrl}')" alt="Original" /></div>
+            <div class="split-col"><span>Resultado (${resultadoActual.tarea.toUpperCase()})</span><img src="${resUrl}" onclick="abrirZoom('${resUrl}')" alt="Resultado" /></div>
+          </div>`;
+      } else {
+        stageContent.style.width = "auto";
+        const src = vistaActual === "original" ? oriUrl : resUrl;
+        stageContent.innerHTML = `<img src="${src}" onclick="abrirZoom('${src}')" alt="Imagen" />`;
+      }
+    }
+
+    function claseBadge(cls, clsEs) {
+      const map = { bottle: "b-bottle", can: "b-can", cup: "b-cup" };
+      return `<span class="badge ${map[cls] || "b-det"}">${clsEs} (${cls})</span>`;
+    }
+
+    function mostrarResultado(data) {
+      resultadoActual = data;
+      resMetaTag.textContent = `#${data.id} · ${data.modelo_id}`;
+      viewerBar.style.display = "flex";
+      resKpis.style.display = "grid";
+
+      const c = data.decision.conteo_por_clase || {};
+      resKpis.innerHTML = `
+        <div class="kpi"><div class="val">${data.decision.total_residuos}</div><div class="lbl">Total</div></div>
+        <div class="kpi k-bottle"><div class="val" style="color:var(--bottle)">${c.bottle ?? 0}</div><div class="lbl">Botellas</div></div>
+        <div class="kpi k-can"><div class="val" style="color:var(--can)">${c.can ?? 0}</div><div class="lbl">Latas</div></div>
+        <div class="kpi k-cup"><div class="val" style="color:var(--cup)">${c.cup ?? 0}</div><div class="lbl">Vasos</div></div>
+        <div class="kpi"><div class="val">${Math.round(data.tiempo_inferencia_ms)} ms</div><div class="lbl">${data.ancho_imagen}×${data.alto_imagen}</div></div>
+      `;
+
+      renderStage();
+
+      const esAlerta = data.decision.alerta_baja_confianza;
+      const confPromTxt = data.decision.confianza_promedio != null
+        ? ` · Confianza media ${(data.decision.confianza_promedio * 100).toFixed(1)}%` : "";
+      decisionBox.innerHTML = `
+        <div class="alert ${esAlerta ? "alert-warn" : "alert-ok"}">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.4rem;">
+            <strong>${data.decision.estado === "residuos_detectados" ? "Residuos detectados" : "Sin residuos sobre el umbral"}${confPromTxt}</strong>
+            ${esAlerta ? '<span class="badge b-warn">Revisar confianza baja</span>' : '<span class="badge b-ok">Confianza estable</span>'}
+          </div>
+          <ul>${data.decision.recomendaciones.map(r => `<li>${r}</li>`).join("")}</ul>
+        </div>`;
+
+      if (!data.detecciones.length) {
+        detTableBox.innerHTML = "";
+        return;
+      }
+      detTableBox.innerHTML = `
+        <table>
+          <thead><tr><th>#</th><th>Clase</th><th>Confianza</th><th>Caja (px)</th><th>Máscara</th></tr></thead>
+          <tbody>
+            ${data.detecciones.map((d, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${claseBadge(d.clase, d.clase_es)}</td>
+                <td>
+                  <div class="conf-bar">
+                    <div class="conf-track"><div class="conf-fill" style="width:${(d.confianza * 100).toFixed(1)}%"></div></div>
+                    <span>${(d.confianza * 100).toFixed(1)}%</span>
+                  </div>
+                </td>
+                <td style="font-family:ui-monospace,monospace; font-size:.77rem; color:var(--muted);">
+                  [${Math.round(d.caja.x1)}, ${Math.round(d.caja.y1)}, ${Math.round(d.caja.x2)}, ${Math.round(d.caja.y2)}]
+                </td>
+                <td>${d.poligono_norm ? `<span class="badge b-seg">${d.poligono_norm.length} pts</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>`;
+    }
+
+    function seleccionarModelo(id) {
+      modeloIdInput.value = id;
+      modelList.querySelectorAll(".model-opt").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === id);
+      });
+    }
+
+    async function cargarSalud() {
+      try {
+        const r = await fetch("/salud");
+        const s = await r.json();
+        statusPill.innerHTML = `<span class="dot"></span> Activa · ${s.modelos_disponibles}/${s.modelos_registrados} modelos · ${s.total_predicciones} registros`;
+      } catch {
+        statusPill.innerHTML = "Sin conexión";
+      }
+    }
+
+    async function cargarModelos() {
+      const r = await fetch("/modelos");
+      modelosCache = await r.json();
+      const elegido = modelosCache.find(m => m.predeterminado && m.disponible)
+        || modelosCache.find(m => m.disponible)
+        || modelosCache[0];
+
+      modelList.innerHTML = modelosCache.map(m => `
+        <button type="button" class="model-opt ${m.disponible ? "" : "disabled"}"
+                data-id="${m.id}" ${m.disponible ? "" : "disabled"}>
+          <div>
+            <div class="m-name">${m.nombre}</div>
+            <div class="m-meta">${m.archivo} · imgsz ${m.imgsz}</div>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:.25rem;">
+            <span class="badge ${m.tarea === "seg" ? "b-seg" : "b-det"}">${m.tarea.toUpperCase()}</span>
+            <span class="badge ${m.disponible ? "b-ok" : "b-warn"}">${m.disponible ? "Listo" : "Sin .pt"}</span>
+          </div>
+        </button>`).join("");
+
+      modelList.querySelectorAll(".model-opt:not(.disabled)").forEach(btn => {
+        btn.addEventListener("click", () => seleccionarModelo(btn.dataset.id));
+      });
+      if (elegido) seleccionarModelo(elegido.id);
+
+      filtroModelo.innerHTML = '<option value="">Todos los modelos</option>' +
+        modelosCache.map(m => `<option value="${m.id}">${m.id}</option>`).join("");
+    }
+
+    function fmtFecha(iso) {
+      try {
+        return new Date(iso).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "medium" });
+      } catch { return iso; }
+    }
+
+    async function verHistorialItem(id) {
+      const r = await fetch(`/historial/${id}`);
+      if (!r.ok) return;
+      mostrarResultado(await r.json());
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function borrarHistorialItem(id) {
+      await fetch(`/historial/${id}`, { method: "DELETE" });
+      cargarHistorial();
+      cargarSalud();
+    }
+
+    async function cargarHistorial() {
+      const mod = filtroModelo.value;
+      const q = mod ? `&modelo_id=${encodeURIComponent(mod)}` : "";
+      const r = await fetch(`/historial?limite=20${q}`);
+      const items = await r.json();
+      if (!items.length) {
+        historialBox.innerHTML = '<div class="dz-sub" style="padding:.8rem 0;">No hay inferencias guardadas para este filtro.</div>';
+        return;
+      }
+      historialBox.innerHTML = `
+        <table>
+          <thead><tr><th>Vista</th><th>ID</th><th>Fecha</th><th>Archivo</th><th>Modelo</th><th>Detecciones</th><th>Tiempo</th><th>Acciones</th></tr></thead>
+          <tbody>
+            ${items.map(it => {
+              const c = it.conteo_por_clase || {};
+              return `
+              <tr>
+                <td><img class="thumb" src="${it.url_imagen_resultado}" onclick="verHistorialItem(${it.id})" alt="Miniatura" /></td>
+                <td><strong>#${it.id}</strong></td>
+                <td style="color:var(--muted); white-space:nowrap;">${fmtFecha(it.fecha_utc)}</td>
+                <td>${it.nombre_archivo}</td>
+                <td><span class="badge ${it.tarea === "seg" ? "b-seg" : "b-det"}">${it.tarea.toUpperCase()}</span> <span style="font-size:.78rem;color:var(--muted);">${it.modelo_id}</span></td>
+                <td>
+                  <span class="badge b-bottle">B:${c.bottle || 0}</span>
+                  <span class="badge b-can">L:${c.can || 0}</span>
+                  <span class="badge b-cup">V:${c.cup || 0}</span>
+                </td>
+                <td style="white-space:nowrap;">${Math.round(it.tiempo_inferencia_ms)} ms</td>
+                <td style="white-space:nowrap;">
+                  <button class="btn-xs" onclick="verHistorialItem(${it.id})">Ver</button>
+                  <button class="btn-xs danger" onclick="borrarHistorialItem(${it.id})">Borrar</button>
+                </td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>`;
+    }
+
+    filtroModelo.addEventListener("change", cargarHistorial);
+
+    formPred.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      errorBox.innerHTML = "";
+      if (!archivoInput.files.length) return;
+      btnEnviar.disabled = true;
+      btnEnviar.textContent = "Analizando...";
+      loader.classList.add("show");
+      try {
+        const fd = new FormData(formPred);
+        const r = await fetch("/predicciones", { method: "POST", body: fd });
+        const body = await r.json();
+        if (!r.ok) {
+          errorBox.innerHTML = `<div class="alert alert-err">${body.detail || "Error al procesar la imagen."}</div>`;
+        } else {
+          mostrarResultado(body);
+          cargarHistorial();
+          cargarSalud();
+        }
+      } catch (err) {
+        errorBox.innerHTML = `<div class="alert alert-err">Error de conexión: ${err}</div>`;
+      } finally {
+        btnEnviar.disabled = false;
+        btnEnviar.textContent = "Ejecutar inferencia";
+        loader.classList.remove("show");
+      }
+    });
+
+    cargarSalud();
+    cargarModelos();
+    cargarHistorial();
+  </script>
+</body>
+</html>

@@ -1,1 +1,42 @@
+# TACO original dataset images
 data/batch_*
+
+# Python / entornos virtuales / caché
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+
+# Imágenes crudas y subconjunto curado (descargables vía scripts/)
+raw/
+subset/
+
+# Documentos académicos, diapositivas, capturas y scripts de generación de docs
+docs/
+scripts/generar_*.py
+
+# Notebooks pesados
+notebooks/
+
+# Artefactos pesados de Label Studio (se conserva config.xml, README.md y export_actual.json)
+label_studio/backups/
+label_studio/taco_predictions.json
+
+# Artefactos pesados del HPC (datasets empacados, ZIPs, corridas y pesos .pt)
+hpc/build/
+hpc/build_replica/
+hpc/*.zip
+hpc/runs_replica_yolo26s/
+hpc/runs_final_yolo26s/*
+!hpc/runs_final_yolo26s/summary.json
+
+# Pesos, salidas de inferencia y base SQLite local de la API
+api/almacenamiento/modelos/*
+!api/almacenamiento/modelos/.gitkeep
+api/almacenamiento/imagenes/*
+!api/almacenamiento/imagenes/.gitkeep
+api/almacenamiento/resultados/*
+!api/almacenamiento/resultados/.gitkeep
+api/datos/*
+!api/datos/.gitkeep

@@ -1,0 +1,189 @@
+{
+  "timestamp": "2026-11-30T10:46:10",
+  "slurm_job_id": "32714",
+  "node": "g001",
+  "env": {
+    "python": "3.12.7",
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "ultralytics": "8.4.220",
+    "gpu": "1x GPU (NVIDIA L4)",
+    "device": "0"
+  },
+  "config": {
+    "data_dir": "~/waste-det-seg/data/taco_yolo",
+    "run_root": "~/waste-det-seg/runs/final_yolo26s",
+    "tasks": [
+      "det",
+      "seg"
+    ],
+    "models": {
+      "det": "~/waste-det-seg/weights/yolo26s.pt",
+      "seg": "~/waste-det-seg/weights/yolo26s-seg.pt"
+    },
+    "epochs": 300,
+    "patience": 30,
+    "imgsz": 1024,
+    "batch": 8,
+    "workers": 7,
+    "cache": "disk",
+    "seed": 42,
+    "eval_split": "test"
+  },
+  "dataset": {
+    "det": {
+      "train": {
+        "images": 319,
+        "background": 1,
+        "instances": {
+          "bottle": 171,
+          "can": 193,
+          "cup": 129
+        }
+      },
+      "test": {
+        "images": 70,
+        "background": 1,
+        "instances": {
+          "bottle": 40,
+          "can": 34,
+          "cup": 26
+        }
+      }
+    },
+    "seg": {
+      "train": {
+        "images": 319,
+        "background": 1,
+        "instances": {
+          "bottle": 173,
+          "can": 195,
+          "cup": 129
+        }
+      },
+      "test": {
+        "images": 70,
+        "background": 1,
+        "instances": {
+          "bottle": 41,
+          "can": 34,
+          "cup": 27
+        }
+      }
+    }
+  },
+  "results": {
+    "det": {
+      "model": "~/waste-det-seg/weights/yolo26s.pt",
+      "best_weights": "~/waste-det-seg/runs/final_yolo26s/det/weights/best.pt",
+      "epochs_run": 135,
+      "best_epoch": 106,
+      "train_minutes": 18.73,
+      "inference_ms_per_img": 9.1,
+      "box": {
+        "overall": {
+          "instances": 100,
+          "precision": 0.7259,
+          "recall": 0.5928,
+          "mAP50": 0.6782,
+          "mAP50_95": 0.5541
+        },
+        "per_class": {
+          "bottle": {
+            "instances": 40,
+            "precision": 0.8393,
+            "recall": 0.65,
+            "mAP50": 0.8052,
+            "mAP50_95": 0.6512
+          },
+          "can": {
+            "instances": 34,
+            "precision": 0.7167,
+            "recall": 0.5588,
+            "mAP50": 0.6482,
+            "mAP50_95": 0.5538
+          },
+          "cup": {
+            "instances": 26,
+            "precision": 0.6218,
+            "recall": 0.5695,
+            "mAP50": 0.5812,
+            "mAP50_95": 0.4574
+          }
+        }
+      }
+    },
+    "seg": {
+      "model": "~/waste-det-seg/weights/yolo26s-seg.pt",
+      "best_weights": "~/waste-det-seg/runs/final_yolo26s/seg/weights/best.pt",
+      "epochs_run": 78,
+      "best_epoch": 49,
+      "train_minutes": 16.07,
+      "inference_ms_per_img": 11.73,
+      "box": {
+        "overall": {
+          "instances": 102,
+          "precision": 0.7504,
+          "recall": 0.4776,
+          "mAP50": 0.5542,
+          "mAP50_95": 0.4431
+        },
+        "per_class": {
+          "bottle": {
+            "instances": 41,
+            "precision": 0.5281,
+            "recall": 0.5854,
+            "mAP50": 0.5872,
+            "mAP50_95": 0.4642
+          },
+          "can": {
+            "instances": 34,
+            "precision": 0.7553,
+            "recall": 0.5882,
+            "mAP50": 0.5996,
+            "mAP50_95": 0.4642
+          },
+          "cup": {
+            "instances": 27,
+            "precision": 0.9678,
+            "recall": 0.2593,
+            "mAP50": 0.4757,
+            "mAP50_95": 0.4008
+          }
+        }
+      },
+      "mask": {
+        "overall": {
+          "instances": 102,
+          "precision": 0.741,
+          "recall": 0.4695,
+          "mAP50": 0.5466,
+          "mAP50_95": 0.4327
+        },
+        "per_class": {
+          "bottle": {
+            "instances": 41,
+            "precision": 0.5053,
+            "recall": 0.561,
+            "mAP50": 0.5638,
+            "mAP50_95": 0.4808
+          },
+          "can": {
+            "instances": 34,
+            "precision": 0.7524,
+            "recall": 0.5882,
+            "mAP50": 0.6003,
+            "mAP50_95": 0.429
+          },
+          "cup": {
+            "instances": 27,
+            "precision": 0.9653,
+            "recall": 0.2593,
+            "mAP50": 0.4757,
+            "mAP50_95": 0.3883
+          }
+        }
+      }
+    }
+  }
+}

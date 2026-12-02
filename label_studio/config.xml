@@ -1,0 +1,13 @@
+<View>
+  <Image name="image" value="$image" zoom="true" zoomControl="true" rotateControl="false"/>
+  <RectangleLabels name="label" toName="image">
+    <Label value="bottle" background="#1f77b4"/>
+    <Label value="can" background="#d62728"/>
+    <Label value="cup" background="#2ca02c"/>
+  </RectangleLabels>
+  <PolygonLabels name="seg" toName="image">
+    <Label value="bottle-seg" background="#1f77b4"/>
+    <Label value="can-seg" background="#d62728"/>
+    <Label value="cup-seg" background="#2ca02c"/>
+  </PolygonLabels>
+</View>
